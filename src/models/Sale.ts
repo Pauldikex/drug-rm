@@ -6,6 +6,7 @@ export interface ISaleItem {
   quantity: number;
   unitPrice: number;
   totalPrice: number;
+  unitCost: number;
 }
 
 export interface ISale extends Document {
@@ -15,6 +16,8 @@ export interface ISale extends Document {
   subtotal: number;
   discount: number;
   tax: number;
+  taxName?: string;
+  taxRate?: number;
   total: number;
   paymentMethod: "cash" | "card" | "insurance";
   paymentStatus: "paid" | "pending" | "refunded";
@@ -31,6 +34,7 @@ const SaleItemSchema = new Schema<ISaleItem>(
     quantity: { type: Number, required: true, min: 1 },
     unitPrice: { type: Number, required: true, min: 0 },
     totalPrice: { type: Number, required: true, min: 0 },
+    unitCost: { type: Number, required: true, min: 0 },
   },
   { _id: false }
 );
@@ -43,6 +47,8 @@ const SaleSchema = new Schema<ISale>(
     subtotal: { type: Number, default: 0, min: 0 },
     discount: { type: Number, default: 0, min: 0 },
     tax: { type: Number, default: 0, min: 0 },
+    taxName: { type: String },
+    taxRate: { type: Number },
     total: { type: Number, default: 0, min: 0 },
     paymentMethod: {
       type: String,
@@ -58,7 +64,7 @@ const SaleSchema = new Schema<ISale>(
     items: [SaleItemSchema],
     soldBy: { type: Schema.Types.ObjectId, ref: "Profile" },
   },
-  { timestamps: false, collection: "sales" }
+  { timestamps: true, collection: "sales" }
 );
 
 SaleSchema.index({ createdAt: -1 });

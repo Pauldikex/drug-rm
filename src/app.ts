@@ -10,8 +10,24 @@ import customerRoutes from "./routes/customers";
 import inventoryRoutes from "./routes/inventory";
 import prescriptionRoutes from "./routes/prescriptions";
 import salesRoutes from "./routes/sales";
-import { globalErrorHandler } from "./lib/errors";
+import taxRoutes from "./routes/taxes";
+import supplierRoutes from "./routes/suppliers";
+import purchaseOrderRoutes from "./routes/purchase-orders";
+import { logError } from "./lib/errors";
 import { connectDB } from "./lib/database";
+
+// ── Global process-level error handlers ─────────────────────────
+// These catch ANY error that escapes Express's error handling.
+process.on("unhandledRejection", (reason: unknown) => {
+  logError(reason instanceof Error ? reason : new Error(String(reason)));
+  console.error("UNHANDLED REJECTION! The server may be unstable.");
+});
+
+process.on("uncaughtException", (err: Error) => {
+  logError(err);
+  console.error("UNCAUGHT EXCEPTION! Shutting down.");
+  process.exit(1);
+});
 
 const app = express();
 const PORT = process.env.PORT || 9090;
@@ -35,14 +51,20 @@ app.use("/api/customers", customerRoutes);
 app.use("/api/inventory", inventoryRoutes);
 app.use("/api/prescriptions", prescriptionRoutes);
 app.use("/api/sales", salesRoutes);
+app.use("/api/taxes", taxRoutes);
+app.use("/api/suppliers", supplierRoutes);
+app.use("/api/purchase-orders", purchaseOrderRoutes);
 
 // Health check
 app.get("/api/health", (_req: Request, res: Response) => {
   res.json({ status: "ok", timestamp: new Date().toISOString() });
 });
 
-// Global error handler (must be registered after all routes)
-app.use(globalErrorHandler);
+// Minimal error handler — just converts errors to JSON so frontend doesn't get HTML
+app.use((err: any, _req: Request, res: Response, _next: any) => {
+  const status = err.statusCode || 500;
+  if (!res.headersSent) res.status(status).json({ message: err.message || "Internal server error" });
+});
 
 // Connect to MongoDB, then start listening
 connectDB()
@@ -52,6 +74,7 @@ connectDB()
     });
   })
   .catch((err) => {
+    logError(err);
     console.error("Failed to connect to MongoDB, exiting:", err.message);
     process.exit(1);
   });

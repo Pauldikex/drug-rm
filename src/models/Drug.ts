@@ -14,6 +14,7 @@ export interface IDrug extends Document {
   minStockLevel: number;
   expiryDate?: Date;
   isActive: boolean;
+  isTaxExempt: boolean;
   createdBy?: mongoose.Types.ObjectId;
   createdAt: Date;
   updatedAt: Date;
@@ -34,6 +35,7 @@ const DrugSchema = new Schema<IDrug>(
     minStockLevel: { type: Number, default: 10, min: 0 },
     expiryDate: { type: Date },
     isActive: { type: Boolean, default: true },
+    isTaxExempt: { type: Boolean, default: false },
     createdBy: { type: Schema.Types.ObjectId, ref: "Profile" },
   },
   { timestamps: true, collection: "drugs" }

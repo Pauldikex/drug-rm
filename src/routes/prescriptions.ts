@@ -4,15 +4,57 @@ import { Prescription } from "../models/Prescription";
 const router = Router();
 router.use(requireAuth);
 
+// ── GET /active-count ── Count of active prescriptions ────────────
+router.get("/active-count", async (_req, res) => {
+  try {
+    const now = new Date();
+    
+    const [active, expiringSoon] = await Promise.all([
+      Prescription.countDocuments({
+        status: "active",
+        $or: [
+          { expiryDate: { $exists: false } },
+          { expiryDate: null },
+          { expiryDate: { $gte: now } },
+        ],
+      }),
+      Prescription.countDocuments({
+        status: "active",
+        expiryDate: {
+          $gte: now,
+          $lte: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000),
+        },
+      }),
+    ]);
+
+    const total = await Prescription.countDocuments();
+
+    res.json({ active, expiringSoon, total });
+  } catch (error) {
+    console.error("Get active prescription count error:", error);
+    res.status(500).json({ message: "Internal server error" });
+  }
+});
+
 router.get("/", async (req, res) => {
   try {
     const page = parseInt(req.query.page as string) || 1;
     const limit = parseInt(req.query.limit as string) || 20;
     const skip = (page - 1) * limit;
     const status = req.query.status as string;
+    const search = req.query.search as string;
 
     const filter: Record<string, unknown> = {};
     if (status) filter.status = status;
+
+    // If searching, first find matching customers then search prescriptions
+    if (search?.trim()) {
+      const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      filter.$or = [
+        { doctorName: { $regex: escaped, $options: "i" } },
+        { diagnosis: { $regex: escaped, $options: "i" } },
+      ];
+    }
 
     const [prescriptions, total] = await Promise.all([
       Prescription.find(filter)
@@ -73,8 +115,9 @@ router.get("/:id", async (req, res) => {
       return;
     }
     res.json({ prescription });
-  } catch {
-    res.status(404).json({ message: "Prescription not found" });
+  } catch (error) {
+    console.error("Get prescription error:", error);
+    res.status(500).json({ message: "Failed to fetch prescription" });
   }
 });
 
@@ -99,8 +142,9 @@ router.put("/:id", async (req, res) => {
       return;
     }
     res.json({ message: "Prescription updated", prescription });
-  } catch {
-    res.status(404).json({ message: "Prescription not found" });
+  } catch (error) {
+    console.error("Update prescription error:", error);
+    res.status(500).json({ message: "Failed to update prescription" });
   }
 });
 
